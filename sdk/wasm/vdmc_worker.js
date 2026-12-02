@@ -16,7 +16,13 @@ self.addEventListener('unhandledrejection', (e) => {
 (async () => {
   try {
     const vdmc_decoder = (await import('./vdmc_decode.js')).default;
-    const Module = await vdmc_decoder();
+    // The reference decoder prints its usage text and per-frame debug lines on stdout. Do not run
+    // main() with no arguments at start-up (it only prints the usage text), and keep only the
+    // version banner from stdout. stderr (real errors) is left untouched.
+    const Module = await vdmc_decoder({
+      noInitialRun: true,
+      print: (line) => { if (/^MPEG VMESH version/.test(line)) console.log(line); },
+    });
     let baseMeshCount = 0;
     let videoStreamCount = 0;
 
