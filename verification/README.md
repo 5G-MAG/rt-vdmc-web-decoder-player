@@ -40,14 +40,17 @@ Each run is organised into phases, written into a fresh timestamped test folder
   tm-reference/cfg/hdrconvert/{bgr444toyuv420,yuv420tobgr444}.cfg
   ```
 
-- Microsoft Edge (used for its WebCodecs HEVC support). Path override: `VDMC_EDGE_EXE`.
+- A Chromium-based browser with WebCodecs HEVC support: Microsoft Edge by default, any other via
+  `VDMC_EDGE_EXE` (for example Chrome).
 - Python 3 (for `serve.py`, which serves the repo with the cross-origin isolation headers the SDK needs).
-- Source frames in `input/football_voxelized/` (override with `VDMC_INPUT_DIR`): the pre-quantized
-  mesh `football_fr%04d_qp12_qt13.obj` (12-bit integer positions, 13-bit integer texcoords) plus the
-  full-res `football_fr%04d.png` texture. The raw float mesh must NOT be used — its 0..1 UVs
+- Source frames of the Aliyah test sequence (override the folder with `VDMC_INPUT_DIR`): the
+  pre-quantized mesh `aliyah_fr%04d_qp12_qt13.obj` (12-bit integer positions, 13-bit integer
+  texcoords) plus its `aliyah_fr%04d.jpg` texture, produced by
+  [`aliyah/prepare-aliyah.ps1`](aliyah/prepare-aliyah.ps1) from the RenderPeople download (see
+  [Test sequence](../README.md#test-sequence)). The raw float mesh must NOT be used — its 0..1 UVs
   collapse under 13-bit quantization and the encoded texture comes out flat/black.
-  The football sequence is not redistributed here; `--sphere` runs the whole verification on the
-  bundled [`assets/sphere/`](assets/sphere/) mesh instead and needs no external input.
+  The Aliyah source frames are not distributed here; `--sphere` runs the whole verification on the bundled
+  [`assets/sphere/`](assets/sphere/) mesh instead and needs no external input.
 
 ## Run
 
@@ -58,10 +61,10 @@ node run-verification.mjs --sphere        # same, on the bundled sphere asset (n
 node run-verification.mjs --inter --count 4   # inter (low-delay, P-frames) over 4 frames
 ```
 
-Options: `--frame 445`, `--count 1`, `--inter`, `--sphere`, `--dispScale 1.0`, `--port 8099`,
+Options: `--frame 1`, `--count 1`, `--inter`, `--sphere`, `--dispScale 1.0`, `--port 8099`,
 `--headed`, `--keep`.
 
-`--sphere` encodes the local `assets/sphere/` mesh instead of the football sequence (defaults to
+`--sphere` encodes the local `assets/sphere/` mesh instead of the Aliyah sequence (defaults to
 `--frame 0`), which isolates the SDK's reconstruction on a simple, known-good surface.
 
 `--inter` selects the low-delay HM video configs (`displacements-ld.cfg` / `texture-ld.cfg`) plus
@@ -71,7 +74,7 @@ all-intra configs are used and every frame is an I-frame. It needs `--count > 1`
 ### Phase 1 standalone (prepare a stream for the SDK)
 
 ```powershell
-node encode-decode.mjs --frame 445 --count 1 [--inter] [--out <dir>]
+node encode-decode.mjs --frame 1 --count 1 [--inter] [--out <dir>]
 ```
 
 Runs only the native encode + decode into `<dir>` (default `runs/test.<YYMMDDHHmm>/reference/`),

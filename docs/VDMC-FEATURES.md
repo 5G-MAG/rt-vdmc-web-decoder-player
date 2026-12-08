@@ -13,7 +13,7 @@ reference default and is listed only as context for which coding tools are activ
 ## 1. Non-default settings
 
 These are the deliberate deviations from the reference encoder defaults. They exist either to
-match what the browser SDK's GPU shader can reconstruct, or to fit the football test sequence.
+match what the browser SDK's GPU shader can reconstruct, or to fit the test sequences.
 
 ### 1.1 Required for web-SDK compatibility
 
@@ -29,7 +29,7 @@ match what the browser SDK's GPU shader can reconstruct, or to fit the football 
 
 | Option | Default | Used | Effect |
 |--------|---------|------|--------|
-| `texCoordBitDepth` | `12` | **`13`** | Input UVs are pre-quantized to 13 bits (`football_fr%04d_qp12_qt13.obj`). |
+| `texCoordBitDepth` | `12` | **`13`** | Input UVs are pre-quantized to 13 bits (`aliyah_fr%04d_qp12_qt13.obj`). |
 | `target` | `0.125` | **`0.03`** | Stronger decimation → smaller base mesh. |
 | `baseMeshPositionBitDepth` | `10` | **`11`** | Finer base-mesh position quantization. |
 | `baseMeshTexCoordBitDepth` | `8` | **`10`** | Finer base-mesh UV quantization. |

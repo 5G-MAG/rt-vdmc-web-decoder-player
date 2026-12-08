@@ -82,7 +82,7 @@ documented limitation, not a bug to chase.
 
 ## 6. Device results
 
-Football displacement frame — ground truth 180 distinct codes in the ~464–604 range.
+Test displacement frame — ground truth 180 distinct codes in the ~464–604 range.
 
 | Device | GPU | `RGBA16F` | `RGB10_A2` | Notes |
 |--------|-----|-----------|------------|-------|
