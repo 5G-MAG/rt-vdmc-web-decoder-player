@@ -7,7 +7,7 @@
 /* webVideoDecoder.js — WebCodecs-based HEVC video decoder (main-thread, GPU-direct)
  *
  * Decodes an HEVC (H.265) Annex-B substream with the browser-native WebCodecs `VideoDecoder` and
- * uploads each decoded VideoFrame straight into a bounded GPU texture ring in the app's
+ * uploads each decoded VideoFrame straight into a GPU texture ring in the app's
  * THREE.WebGLRenderer context — no per-frame CPU readback. It calls back once per frame with a
  * ready-to-sample THREE.Texture (the mesh shader recovers displacement codes inline):
  *

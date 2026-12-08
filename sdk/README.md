@@ -81,7 +81,7 @@ sdk/
 │   ├── VDMCPlayer.js       Optional playback helper (frame swap + play/pause/loop)
 │   ├── VDMCDecoder.js      Main-thread wrapper around the WASM base-mesh decoder worker
 │   ├── webVideoDecoder.js  WebCodecs HEVC decoder for texture/displacement video
-│   ├── GpuTexRing.js       Bounded ring of GPU textures the video frames decode straight into
+│   ├── GpuTexRing.js       GPU textures the video frames decode into, one per frame
 │   ├── GpuReadback.js      Portable GPU→CPU pixel readback in the app's renderer context
 │   ├── rampCalibClip.js    Runtime calibration of the 10-bit displacement luma range
 │   ├── SubdivideMesh.js    GPU subdivision + V-DMC displacement shader material
