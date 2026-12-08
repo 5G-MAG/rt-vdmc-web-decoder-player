@@ -19,12 +19,12 @@
  * reference "ld" condition (cfg-cond-ld.yaml). Without it, the all-intra configs are used
  * (displacements-ai.cfg / texture-ai.cfg, --analyzeGof=0) and every frame is an I-frame.
  *
- * CLI:  node encode-decode.mjs [--frame 445] [--count 1] [--inter] [--out <dir>]
+ * CLI:  node encode-decode.mjs [--frame 1] [--count 1] [--inter] [--out <dir>]
  * API:  import { encodeDecode } from './encode-decode.mjs'
  *
  * Environment:
- *   VDMC_INPUT_DIR         directory holding football_fr%04d_qp12_qt13.obj / football_fr%04d.png
- *                          (default: <package root>/input/football_voxelized)
+ *   VDMC_INPUT_DIR         directory holding aliyah_fr%04d_qp12_qt13.obj / aliyah_fr%04d.jpg, as
+ *                          produced by aliyah/prepare-aliyah.ps1 (default: <package root>/input/aliyah)
  *   VDMC_SRC_OBJ/_SRC_PNG  single-mesh source override (used by run-verification.mjs --sphere)
  *   VDMC_MINPOS/_MAXPOS    quantization box override for that source
  */
@@ -43,17 +43,18 @@ const TM_CFG_HM  = path.join(REPO_ROOT, 'tm-reference', 'cfg', 'hm');
 const TM_CFG_HDR = path.join(REPO_ROOT, 'tm-reference', 'cfg', 'hdrconvert');
 const ENCODE_EXE = path.join(TM_BIN, 'encode.exe');
 const DECODE_EXE = path.join(TM_BIN, 'decode.exe');
-// Directory holding the football source frames; override with VDMC_INPUT_DIR.
-const INPUT_DIR  = process.env.VDMC_INPUT_DIR || path.join(REPO_ROOT, 'input', 'football_voxelized');
+// Directory holding the Aliyah source frames; override with VDMC_INPUT_DIR.
+const INPUT_DIR  = process.env.VDMC_INPUT_DIR || path.join(REPO_ROOT, 'input', 'aliyah');
 const CFG_FILE   = path.join(__dirname, 'encoder.cfg');
 
-// Football sequence quantization box (tm-reference/cfg/sequences.yaml, seq-id 7). The encoder
-// input is the pre-quantized integer mesh (football_fr%04d_qp12_qt13.obj: 12-bit positions,
-// 13-bit texcoords); these bounds give the encoder the real-world box for de/re-quantization.
-// Feeding a raw float mesh instead collapses the 0..1 UVs to ~0 and yields a flat texture.
-const SEQ_MIN_POS = '0.00728459982,-0.00232295995,-0.0394272991';
-const SEQ_MAX_POS = '1023.96997,980.596008,966.742004';
+// Aliyah quantization box: the box prepare-aliyah.ps1 passes to `mm quantize`. The encoder input is
+// the pre-quantized integer mesh (12-bit positions, 13-bit texcoords); these bounds give the encoder
+// the real-world box for de/re-quantization. A raw float mesh collapses 0..1 UVs and flattens the texture.
+const SEQ_MIN_POS = '-0.77,-0.03,-1.10';
+const SEQ_MAX_POS = '0.72,1.89,0.77';
+const SRC_PREFIX = 'aliyah_fr';
 const SRC_MESH_SUFFIX = '_qp12_qt13';
+const SRC_TEX_EXT = 'jpg';
 
 const log  = (...a) => console.log('\x1b[36m[enc]\x1b[0m', ...a);
 const ok   = (...a) => console.log('\x1b[32m[ ok ]\x1b[0m', ...a);
@@ -88,13 +89,13 @@ export function listNumbered(dir, prefix, ext) {
 /**
  * Native encode + decode into `outDir`.
  * @param {object} o
- * @param {number} o.frame  first frame index (default 445)
+ * @param {number} o.frame  first frame index (default 1)
  * @param {number} o.count  number of frames (default 1)
  * @param {boolean} o.inter use inter (low-delay, P-frames) video configs (default false)
  * @param {string} o.outDir directory to write all reference artifacts into (required)
  * @returns {{vmesh:string, recFiles:string[], decFiles:string[], encoderLog:string, decoderLog:string, inter:boolean}}
  */
-export function encodeDecode({ frame = 445, count = 1, inter = false, outDir }) {
+export function encodeDecode({ frame = 1, count = 1, inter = false, outDir }) {
   if (!outDir) throw new Error('encodeDecode: outDir is required');
   for (const p of [ENCODE_EXE, DECODE_EXE]) if (!fs.existsSync(p)) throw new Error('required tool not found: ' + p);
 
@@ -109,23 +110,24 @@ export function encodeDecode({ frame = 445, count = 1, inter = false, outDir }) 
   fs.mkdirSync(outDir, { recursive: true });
 
   // Optional source override (single mesh for all frames) — used e.g. to encode a clean sphere
-  // instead of the football sequence. VDMC_SRC_OBJ/PNG point at the files, VDMC_MINPOS/MAXPOS give
+  // instead of the Aliyah sequence. VDMC_SRC_OBJ/PNG point at the files, VDMC_MINPOS/MAXPOS give
   // the quantization box for that mesh.
   const OV_OBJ = process.env.VDMC_SRC_OBJ;
   const OV_PNG = process.env.VDMC_SRC_PNG;
+  const texExt = OV_PNG ? path.extname(OV_PNG).slice(1) : SRC_TEX_EXT;
   for (const f of frames) {
     const f4 = String(f).padStart(4, '0');
-    const srcObj = OV_OBJ || path.join(INPUT_DIR, `football_fr${f4}${SRC_MESH_SUFFIX}.obj`);
-    const srcPng = OV_PNG || path.join(INPUT_DIR, `football_fr${f4}.png`);
+    const srcObj = OV_OBJ || path.join(INPUT_DIR, `${SRC_PREFIX}${f4}${SRC_MESH_SUFFIX}.obj`);
+    const srcTex = OV_PNG || path.join(INPUT_DIR, `${SRC_PREFIX}${f4}.${SRC_TEX_EXT}`);
     if (!fs.existsSync(srcObj)) throw new Error('missing source mesh: ' + srcObj);
     fs.copyFileSync(srcObj, path.join(outDir, `frame_${f4}.obj`));
-    if (fs.existsSync(srcPng)) fs.copyFileSync(srcPng, path.join(outDir, `frame_${f4}.png`));
+    if (fs.existsSync(srcTex)) fs.copyFileSync(srcTex, path.join(outDir, `frame_${f4}.${texExt}`));
   }
 
   const encArgv = [
     `--config=${CFG_FILE}`,
     `--srcMesh=frame_%04d.obj`,
-    `--srcTex=frame_%04d.png`,
+    `--srcTex=frame_%04d.${texExt}`,
     `--startFrameIndex=${frame}`,
     `--frameCount=${frames.length}`,
     `--minPosition=${process.env.VDMC_MINPOS || SEQ_MIN_POS}`,
@@ -193,7 +195,7 @@ if (path.resolve(process.argv[1] || '') === path.resolve(fileURLToPath(import.me
     const i = args.indexOf('--' + name);
     return i >= 0 ? (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true) : def;
   };
-  const frame = parseInt(getArg('frame', '445'), 10);
+  const frame = parseInt(getArg('frame', '1'), 10);
   const count = Math.max(1, parseInt(getArg('count', '1'), 10));
   const inter = !!getArg('inter', false);
   const outDir = typeof getArg('out', null) === 'string'
