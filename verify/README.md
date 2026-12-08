@@ -22,7 +22,7 @@ that catches driver-specific subdivision/displacement bugs (ANGLE, Adreno, Mali)
 3. GPU output `i` must equal `decoded_0000.obj[dIdx]`. PASS requires every decoder vertex to be
    covered and a mean error below 0.1% of the model diagonal. On desktop browsers a small residual is
    expected (see [`../docs/DISPLACEMENT-CALIBRATION.md`](../docs/DISPLACEMENT-CALIBRATION.md), sections 5 and 7), so a
-   desktop run can report a mismatch; `?tol=0.002` sets a 0.2% pass line.
+   desktop run can report a mismatch; `?tol=0.003` sets a 0.3% pass line.
 
 Two capture paths, selected automatically:
 
