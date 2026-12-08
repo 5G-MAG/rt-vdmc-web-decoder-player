@@ -23,8 +23,8 @@
  * video, WebGL2 subdivision/displacement shader), driven here through system Microsoft Edge via
  * playwright-core, serving /sdk/ through the repo's serve.py for cross-origin isolation.
  *
- * Usage: node run-verification.mjs [--frame 445] [--count 1] [--inter] [--dispScale 1.0] [--headed] [--keep]
- *        node run-verification.mjs --sphere   (encode+verify the local clean sphere asset instead of football)
+ * Usage: node run-verification.mjs [--frame 1] [--count 1] [--inter] [--dispScale 1.0] [--headed] [--keep]
+ *        node run-verification.mjs --sphere   (encode+verify the local clean sphere asset instead of Aliyah)
  */
 
 import { spawn } from 'node:child_process';
@@ -49,7 +49,7 @@ const getArg = (name, def) => {
   const i = args.indexOf('--' + name);
   return i >= 0 ? (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true) : def;
 };
-// --sphere: encode the clean local sphere asset instead of the football sequence (isolates SDK
+// --sphere: encode the clean local sphere asset instead of the Aliyah sequence (isolates SDK
 // reconstruction on a simple, known-good surface). Sets the source-override env vars encode-decode
 // reads, plus a [0,1024] quantization box matching the sphere's coordinate range; defaults to frame 0.
 const SPHERE    = !!getArg('sphere', false);
@@ -60,7 +60,7 @@ if (SPHERE) {
   process.env.VDMC_MINPOS = process.env.VDMC_MINPOS || '0,0,0';
   process.env.VDMC_MAXPOS = process.env.VDMC_MAXPOS || '1024,1024,1024';
 }
-const FRAME     = parseInt(getArg('frame', SPHERE ? '0' : '445'), 10);
+const FRAME     = parseInt(getArg('frame', SPHERE ? '0' : '1'), 10);
 const COUNT     = Math.max(1, parseInt(getArg('count', '1'), 10));
 const INTER     = !!getArg('inter', false);
 const DISP_SCALE = parseFloat(getArg('dispScale', '1.0'));
@@ -302,7 +302,7 @@ stream.onFrame = (frame) => {
       } : undefined,
       baseObj: frames.length === 0 ? serializeBaseObj(frame.baseGeometry.userData && frame.baseGeometry.userData.baseData) : undefined,
       // Exact per-vertex check payload (dIdx + positions). Gated by size to bound the page->node
-      // payload; raised high enough to cover a single full football frame for step-by-step debug.
+      // payload; raised high enough to cover a single full Aliyah frame for step-by-step debug.
       gpuDIdx: small ? Array.from(cap.dIdx) : null,
       gpuPos: small ? Array.from(cap.pos) : null,
       dispDump: (frames.length === 0 && frame.displacementImage) ? dumpDisp(frame.displacementImage) : undefined,

@@ -14,6 +14,14 @@ tm-reference/*
 # source sequences for the verification encoder (not redistributed)
 input/
 
+# locally generated streams and decoded datasets are never committed. The bundled Aliyah
+# bitstream is distributed with RenderPeople's permission; its decoded data is not.
+sample-app/*.vmesh
+!sample-app/sphere.vmesh
+!sample-app/aliyah.vmesh
+verification/parity/data/*
+!verification/parity/data/sphere/
+
 # verification test outputs
 verification/runs/
 verification/work/

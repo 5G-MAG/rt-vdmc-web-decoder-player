@@ -1503,7 +1503,6 @@ var VDMCMeshStream = class {
    *        decoded frames upload straight into a bounded GPU texture ring in the renderer's context
    *        (no per-frame CPU readback), and displacement calibration reads back in the same context.
    *        Without it, only the flat base-mesh path is available.
-   * @param {number} [opts.ringSize=8]  Max GPU-resident frames per stream.
    * @param {(msg:string)=>void} [opts.onLog]
    */
   constructor(opts = {}) {
@@ -1511,7 +1510,6 @@ var VDMCMeshStream = class {
     this.DISP_SCALE = opts.dispScale ?? 0.01;
     this.WIREFRAME = opts.wireframe ?? false;
     this.renderer = opts.renderer || null;
-    this.RING_SIZE = opts.ringSize ?? 8;
     this.enablePreviews = opts.enablePreviews ?? true;
     this.onLog = opts.onLog || (() => {
     });
@@ -1824,7 +1822,8 @@ var VDMCMeshStream = class {
       const queue = streamType === "texture" ? this._textureQueue : this._dispQueue;
       const decOpts = {
         renderer: this.renderer,
-        ringSize: this.RING_SIZE,
+        // Every emitted frame keeps its ring slot, so a smaller ring would overwrite earlier frames.
+        ringSize: frameCount,
         enablePreviews: () => this.enablePreviews
       };
       const dec = new WebVideoDecoder(decOpts);
@@ -2033,7 +2032,6 @@ var VDMCMesh = class extends THREE4.Group {
    * @param {number} [opts.subdivLevel=3]            Fallback subdivision level if bitstream omits it.
    * @param {number} [opts.dispScale=1.0]            Displacement scale multiplier.
    * @param {boolean} [opts.wireframe=false]          Render wireframe.
-   * @param {number} [opts.ringSize=8]               Max GPU-resident frames per stream.
    * @param {(msg:string)=>void} [opts.onLog]        Log callback.
    */
   constructor(opts = {}) {
@@ -2044,7 +2042,6 @@ var VDMCMesh = class extends THREE4.Group {
       subdivLevel: opts.subdivLevel ?? 3,
       dispScale: opts.dispScale ?? 1,
       wireframe: opts.wireframe ?? false,
-      ringSize: opts.ringSize ?? 8,
       enablePreviews: opts.enablePreviews ?? true,
       onLog: opts.onLog
     });

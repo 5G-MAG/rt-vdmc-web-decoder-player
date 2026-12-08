@@ -44,7 +44,6 @@ export class VDMCMeshStream {
    *        decoded frames upload straight into a bounded GPU texture ring in the renderer's context
    *        (no per-frame CPU readback), and displacement calibration reads back in the same context.
    *        Without it, only the flat base-mesh path is available.
-   * @param {number} [opts.ringSize=8]  Max GPU-resident frames per stream.
    * @param {(msg:string)=>void} [opts.onLog]
    */
   constructor(opts = {}) {
@@ -52,7 +51,6 @@ export class VDMCMeshStream {
     this.DISP_SCALE = opts.dispScale ?? 0.01;
     this.WIREFRAME = opts.wireframe ?? false;
     this.renderer = opts.renderer || null;
-    this.RING_SIZE = opts.ringSize ?? 8;
     this.enablePreviews = opts.enablePreviews ?? true;
     this.onLog = opts.onLog || (() => {});
 
@@ -402,7 +400,8 @@ export class VDMCMeshStream {
       // no CPU readback). Without a renderer the decoder falls back to the CPU canvas/data path.
       const decOpts = {
         renderer: this.renderer,
-        ringSize: this.RING_SIZE,
+        // Every emitted frame keeps its ring slot, so a smaller ring would overwrite earlier frames.
+        ringSize: frameCount,
         enablePreviews: () => this.enablePreviews,
       };
       const dec = new WebVideoDecoder(decOpts);

@@ -40,7 +40,7 @@ desktop (`?rtt` forces the readback path there).
   in `tm-reference/bin/`, plus the reference configs in `tm-reference/cfg/`
   (see [`../verification/README.md`](../verification/README.md#requirements) for the expected
   layout and [`../docs/BUILD-WASM.md`](../docs/BUILD-WASM.md) for the build)
-- Source frames for the football sequence when regenerating the stream with `prep.mjs`
+- Source frames of the Aliyah sequence only if you want to verify it instead of the bundled sphere
   (`VDMC_INPUT_DIR`, see the verification README) — not needed if you pass an existing `.vmesh`
 - A Chromium-based browser (WebCodecs HEVC)
 - Python 3 for `serve.py` — the page needs its cross-origin-isolation headers, and it also
@@ -49,8 +49,8 @@ desktop (`?rtt` forces the readback path there).
 ## Run
 
 ```powershell
-node verify/prep.mjs                  # encode + decode a fresh single-frame football stream
-node verify/prep.mjs <path.vmesh>     # or use an existing stream (frame 0 only)
+node verify/prep.mjs                  # encode + decode a fresh single-frame sphere stream
+node verify/prep.mjs <path.vmesh>     # or use an existing stream, e.g. Aliyah (frame 0 only)
 
 python serve.py 8097
 # open http://localhost:8097/verify/test.html?dump
