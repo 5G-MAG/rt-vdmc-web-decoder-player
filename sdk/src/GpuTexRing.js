@@ -4,11 +4,12 @@
  * Licensed under the 5G-MAG Public License (v1.0)
  */
 
-// GpuTexRing.js — a bounded, reusable ring of GPU textures living in the APP's WebGL2 context.
+// GpuTexRing.js — a reusable ring of GPU textures living in the APP's WebGL2 context.
 //
 // Decoded VideoFrames (displacement / texture) are uploaded straight into a ring slot and the frame
-// is closed immediately, so at most `count` frames are ever GPU-resident — no per-frame CPU readback
-// / re-upload, and no all-frames-in-memory. Each slot is wrapped as a THREE.Texture via property
+// is closed immediately: no per-frame CPU readback / re-upload. VDMCMeshStream sets `count` to the
+// stream's frame count, so every frame stays on the GPU and memory grows with the length of the clip.
+// Each slot is wrapped as a THREE.Texture via property
 // injection (set __webglTexture, keep version 0) so a ShaderMaterial samples it without Three trying
 // to (re)upload or dispose it. Validated on r0.160.
 //

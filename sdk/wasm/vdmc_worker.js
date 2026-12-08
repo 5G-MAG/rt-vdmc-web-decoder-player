@@ -16,7 +16,13 @@ self.addEventListener('unhandledrejection', (e) => {
 (async () => {
   try {
     const vdmc_decoder = (await import('./vdmc_decode.js')).default;
-    const Module = await vdmc_decoder();
+    // The reference decoder prints its usage text and per-frame debug lines on stdout. Do not run
+    // main() with no arguments at start-up (it only prints the usage text), and keep only the
+    // version banner from stdout. stderr (real errors) is left untouched.
+    const Module = await vdmc_decoder({
+      noInitialRun: true,
+      print: (line) => { if (/^MPEG VMESH version/.test(line)) console.log(line); },
+    });
     let baseMeshCount = 0;
     let videoStreamCount = 0;
 
@@ -141,6 +147,7 @@ self.addEventListener('unhandledrejection', (e) => {
         gofFrameBase = 0;
         framesInCurrentGof = 0;
         sawBaseMeshSinceVideoBurst = false;
+        let failure = null;
         try {
           Module.FS.writeFile('/input.vmesh', data);
           console.log('Worker: Starting callMain...');
@@ -151,11 +158,13 @@ self.addEventListener('unhandledrejection', (e) => {
         } catch (err) {
           if (err instanceof Error && err.name === 'ExitStatus') {
             console.log('Worker: Decoder finished with status', err.status);
+            if (err.status !== 0) failure = `decoder exited with status ${err.status}`;
           } else {
             console.error('Worker: Error during decoding:', err);
+            failure = String((err && err.message) || err);
           }
         }
-        postMessage({ type: 'complete', totalFrames: baseMeshCount, videoStreams: videoStreamCount });
+        postMessage({ type: 'complete', totalFrames: baseMeshCount, videoStreams: videoStreamCount, error: failure });
       }
     };
 

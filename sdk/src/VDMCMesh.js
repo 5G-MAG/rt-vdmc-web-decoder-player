@@ -25,7 +25,6 @@ export class VDMCMesh extends THREE.Group {
    * @param {number} [opts.subdivLevel=3]            Fallback subdivision level if bitstream omits it.
    * @param {number} [opts.dispScale=1.0]            Displacement scale multiplier.
    * @param {boolean} [opts.wireframe=false]          Render wireframe.
-   * @param {number} [opts.ringSize=8]               Max GPU-resident frames per stream.
    * @param {(msg:string)=>void} [opts.onLog]        Log callback.
    */
   constructor(opts = {}) {
@@ -37,7 +36,6 @@ export class VDMCMesh extends THREE.Group {
       subdivLevel: opts.subdivLevel ?? 3,
       dispScale: opts.dispScale ?? 1.0,
       wireframe: opts.wireframe ?? false,
-      ringSize: opts.ringSize ?? 8,
       enablePreviews: opts.enablePreviews ?? true,
       onLog: opts.onLog,
     });
@@ -58,7 +56,7 @@ export class VDMCMesh extends THREE.Group {
   }
 
   // ------------------------------------------------------------------- Event Emitter
-  /** Subscribe to events ('ready', 'mode', 'firstframe', 'frame', 'ended', 'complete'). */
+  /** Subscribe to events ('ready', 'mode', 'firstframe', 'frame', 'ended', 'complete', 'error'). */
   on(event, callback) {
     if (!this._listeners.has(event)) this._listeners.set(event, new Set());
     this._listeners.get(event).add(callback);
@@ -82,6 +80,7 @@ export class VDMCMesh extends THREE.Group {
   _wireEvents() {
     this.stream.onReady = () => this.emit('ready');
     this.stream.onMode = (mode) => this.emit('mode', mode);
+    this.stream.onError = (err) => this.emit('error', err);
 
     this.player.onFirstFrame = (frame) => this.emit('firstframe', frame);
     this.player.onShow = (index, frame) => this.emit('frame', index, frame);

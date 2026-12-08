@@ -20,7 +20,9 @@ that catches driver-specific subdivision/displacement bugs (ANGLE, Adreno, Mali)
    [`../verification/gpu-capture.mjs`](../verification/gpu-capture.mjs), the same module the
    parity test and `run-verification.mjs` use.
 3. GPU output `i` must equal `decoded_0000.obj[dIdx]`. PASS requires every decoder vertex to be
-   covered and a mean error below 0.1% of the model diagonal.
+   covered and a mean error below 0.1% of the model diagonal. On desktop browsers a small residual is
+   expected (see [`../docs/DISPLACEMENT-CALIBRATION.md`](../docs/DISPLACEMENT-CALIBRATION.md), sections 5 and 7), so a
+   desktop run can report a mismatch; `?tol=0.003` sets a 0.3% pass line.
 
 Two capture paths, selected automatically:
 
@@ -38,7 +40,7 @@ desktop (`?rtt` forces the readback path there).
   in `tm-reference/bin/`, plus the reference configs in `tm-reference/cfg/`
   (see [`../verification/README.md`](../verification/README.md#requirements) for the expected
   layout and [`../docs/BUILD-WASM.md`](../docs/BUILD-WASM.md) for the build)
-- Source frames for the football sequence when regenerating the stream with `prep.mjs`
+- Source frames of the Aliyah sequence only if you want to verify it instead of the bundled sphere
   (`VDMC_INPUT_DIR`, see the verification README) — not needed if you pass an existing `.vmesh`
 - A Chromium-based browser (WebCodecs HEVC)
 - Python 3 for `serve.py` — the page needs its cross-origin-isolation headers, and it also
@@ -47,8 +49,8 @@ desktop (`?rtt` forces the readback path there).
 ## Run
 
 ```powershell
-node verify/prep.mjs                  # encode + decode a fresh single-frame football stream
-node verify/prep.mjs <path.vmesh>     # or use an existing stream (frame 0 only)
+node verify/prep.mjs                  # encode + decode a fresh single-frame sphere stream
+node verify/prep.mjs <path.vmesh>     # or use an existing stream, e.g. Aliyah (frame 0 only)
 
 python serve.py 8097
 # open http://localhost:8097/verify/test.html?dump

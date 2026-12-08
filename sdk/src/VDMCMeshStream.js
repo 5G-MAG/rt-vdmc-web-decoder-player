@@ -41,10 +41,9 @@ export class VDMCMeshStream {
    * @param {number} [opts.dispScale=0.01]  Displacement multiplier applied to emitted meshes.
    * @param {boolean} [opts.wireframe=false]
    * @param {THREE.WebGLRenderer} opts.renderer  Required for video (texture+displacement) playback:
-   *        decoded frames upload straight into a bounded GPU texture ring in the renderer's context
+   *        decoded frames upload straight into a GPU texture ring (one slot per frame) in the renderer's context
    *        (no per-frame CPU readback), and displacement calibration reads back in the same context.
    *        Without it, only the flat base-mesh path is available.
-   * @param {number} [opts.ringSize=8]  Max GPU-resident frames per stream.
    * @param {(msg:string)=>void} [opts.onLog]
    */
   constructor(opts = {}) {
@@ -52,7 +51,6 @@ export class VDMCMeshStream {
     this.DISP_SCALE = opts.dispScale ?? 0.01;
     this.WIREFRAME = opts.wireframe ?? false;
     this.renderer = opts.renderer || null;
-    this.RING_SIZE = opts.ringSize ?? 8;
     this.enablePreviews = opts.enablePreviews ?? true;
     this.onLog = opts.onLog || (() => {});
 
@@ -61,6 +59,8 @@ export class VDMCMeshStream {
     this.onMode = null;      // (mode: 'full'|'basemesh') => void
     this.onFrame = null;     // (frame: VDMCFrame) => void
     this.onComplete = null;  // ({ frameCount }) => void
+    this.onError = null;     // (error: Error) => void
+    this.onReset = null;     // () => void, a new load is starting: players should drop the old frames
 
     // 3-queue state keyed by frameId.
     this._geometryQueue = new Map(); // frameId -> THREE.BufferGeometry
@@ -248,6 +248,7 @@ export class VDMCMeshStream {
     this._completeFired = false;
     this._videoStreamsExpected = 0;
     this._videoStreamsDone = 0;
+    this.onReset?.();
   }
 
   // --- Materials ---
@@ -399,7 +400,8 @@ export class VDMCMeshStream {
       // no CPU readback). Without a renderer the decoder falls back to the CPU canvas/data path.
       const decOpts = {
         renderer: this.renderer,
-        ringSize: this.RING_SIZE,
+        // Every emitted frame keeps its ring slot, so a smaller ring would overwrite earlier frames.
+        ringSize: frameCount,
         enablePreviews: () => this.enablePreviews,
       };
       const dec = new WebVideoDecoder(decOpts);
@@ -424,9 +426,14 @@ export class VDMCMeshStream {
       WebVideoDecoder.warmupCalibration(this.renderer).then(runDecode, runDecode);
     };
 
-    decoder.onComplete = (frames) => {
+    decoder.onComplete = (frames, error) => {
       this._baseComplete = true;
       this.onLog(`Base-mesh decode complete: ${frames} frames`);
+      if (error || frames === 0) {
+        const err = new Error(error || 'no frames could be decoded from this bitstream');
+        this.onLog(`Decode failed: ${err.message}`);
+        this.onError?.(err);
+      }
       this._maybeComplete();
     };
   }

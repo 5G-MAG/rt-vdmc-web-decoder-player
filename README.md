@@ -46,18 +46,18 @@ Decoding is split across three layers:
 | **WebCodecs HEVC decoder** | Main thread | Decode the texture and displacement video sub-streams to raw frames |
 | **GPU subdivision + displacement** | WebGL2 shader | Subdivide each base triangle, apply per-vertex displacement, texture & light |
 
-![Sample app playing the bundled football clip: subdivided, textured and displaced mesh with the decoded texture and displacement frames](docs/images/sample-app.png)
+![Sample app playing the Aliyah test sequence: subdivided, textured and displaced mesh with the decoded texture and displacement frames](docs/images/sample-app.png)
 
 | Path | Contents |
 |------|----------|
 | [`sdk/`](sdk/) | The runtime SDK — `src/` modules, the prebuilt WASM decoder in `wasm/`, and the bundled builds in `dist/`. Embed this in your app. See [`sdk/README.md`](sdk/README.md). |
-| [`sample-app/`](sample-app/) | A minimal Three.js viewer that plays a bundled `.vmesh` clip. |
+| [`sample-app/`](sample-app/) | A minimal Three.js viewer. It plays the bundled `aliyah.vmesh`, or any stream given as `?src=<url>`. |
 | [`verification/`](verification/) | A headless encode → decode → compare test validating the SDK against the reference decoder. See [`verification/README.md`](verification/README.md). |
 | [`verify/`](verify/) | An interactive desktop + mobile test that captures the SDK's GPU shader output and compares it per-vertex against the reference decoder. See [`verify/README.md`](verify/README.md). |
 | [`docs/`](docs/) | Architecture, build, V-DMC feature set and displacement-calibration documentation. |
 | [`tm-reference/`](tm-reference/) | Ships only `wasm_decoder.patch` — the decoder-only changes applied to the reference software. The verification tests additionally expect the natively built `bin/` and the reference `cfg/` to be placed here locally (git-ignored). |
 | `serve.py` | Dev server that sets the required cross-origin-isolation headers. |
-| `NOTICE` | Project copyright notice + third-party notices (BSD-3-Clause WASM decoder, MIT Three.js, patent notice). |
+| `ATTRIBUTION_NOTICE` | Project copyright notice, attribution for third-party components and test content with their licence texts, and the patent notice. |
 
 ## Specification
 
@@ -141,12 +141,28 @@ To use the SDK in your own app, add a `VDMCMesh` to a Three.js scene:
   import * as THREE from 'three';
   import { VDMCMesh } from '/sdk/src/VDMCMesh.js';
 
-  // THREE.Group subclass — add it to your scene and drive it like a media element
-  const vdmc = new VDMCMesh({ src: '/path/to/stream.vmesh', renderer, autoPlay: true, loop: true });
+  // The application owns the renderer, scene, camera and render loop
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+  const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 20000);
+  camera.position.set(1360, 1820, 8600);   // framed for the bundled Aliyah clip
+  camera.lookAt(1360, 1820, 2620);
+
+  // THREE.Group subclass: add it to your scene and drive it like a media element
+  const vdmc = new VDMCMesh({ src: '/sample-app/aliyah.vmesh', renderer, autoPlay: true, loop: true });
+  vdmc.on('error', (e) => console.error(e));   // corrupt, truncated or empty input is reported here
   scene.add(vdmc);
 
-  // in your render loop
-  vdmc.update(performance.now());
+  // Advance playback in your animation loop
+  function animate(time) {
+    requestAnimationFrame(animate);
+    vdmc.update(time);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
 </script>
 ```
 
@@ -166,13 +182,48 @@ python serve.py                 # serves on http://localhost:8080 (port is the o
 # open http://localhost:8080/sample-app/index.html
 ```
 
+The sample app plays the bundled `aliyah.vmesh` (60 frames of the test sequence below). Add
+`?src=<url>` to play another stream, for example `sample-app/index.html?src=sphere.vmesh`.
+
+### Test sequence
+
+The animated test sequence is **Aliyah** (`rp_aliyah_4d_004_dancing`), a free 4D People
+sequence from [RenderPeople](https://renderpeople.com/free-3d-people/), also used in 3GPP
+TR 26.956 (clause C.2.7). The bundled `sample-app/aliyah.vmesh` is a lossy V-DMC encoding of
+frames 1–60, distributed with the permission of RenderPeople GmbH. The original meshes and
+textures are not distributed: to encode other frames or run the verification tests on Aliyah,
+download the sequence yourself and convert it locally. The conversion follows the
+mesh export of the 5G-MAG
+[rt-beyond2d-evaluation-framework](https://github.com/5G-MAG/rt-beyond2d-evaluation-framework/tree/main/point_cloud),
+then quantizes the meshes to the integer form the V-DMC encoder expects.
+
+1. Download and unpack
+   [rp_aliyah_4d_004_dancing_BLD.zip](https://download.renderpeople.com/free/rp_aliyah_4d_004_dancing_BLD.zip).
+2. Get [Blender 4.1.1](https://download.blender.org/release/Blender4.1/) and build the mmetric
+   `mm` tool from the TMM v17.0 checkout (`dependencies/mmetric`).
+3. Export, quantize (12-bit positions, 13-bit UVs) and pair the textures:
+
+   ```powershell
+   verification\aliyah\prepare-aliyah.ps1 -SourceDir <unpacked zip> -OutDir <aliyah dir> `
+       -Blender <path>\blender.exe -Mmetric <path>\mm.exe
+   ```
+
+4. Encode an excerpt with the reference encoder and play it:
+
+   ```powershell
+   $env:VDMC_INPUT_DIR = '<aliyah dir>'
+   node verification\encode-decode.mjs --frame 1 --count 60 --out <out dir>
+   copy <out dir>\out.vmesh sample-app\my-aliyah.vmesh
+   # open http://localhost:8080/sample-app/index.html?src=my-aliyah.vmesh
+   ```
+
 ## Configuration
 
 The player is configured in code through the `VDMCMesh` constructor; the main options and their
 defaults are `autoPlay = true`, `loop = true`, `fps = 30`, `subdivLevel = 3`, `dispScale = 1.0`,
-`wireframe = false` and `ringSize = 8` (see [`sdk/README.md`](sdk/README.md#vdmcmesh)).
+`wireframe = false` and `enablePreviews = true` (see [`sdk/README.md`](sdk/README.md#vdmcmesh)).
 The hosting page must be served with `Cross-Origin-Opener-Policy: same-origin` and
-`Cross-Origin-Embedder-Policy: require-corp`, as `serve.py` does.
+`Cross-Origin-Embedder-Policy: credentialless` (or `require-corp`), as `serve.py` does.
 
 The verification tests read two environment variables: `VDMC_EDGE_EXE` (path of the
 Chromium-based browser to drive) and `VDMC_INPUT_DIR` (directory of the source mesh frames).
@@ -186,8 +237,8 @@ Three test suites validate the SDK against the native MPEG reference decoder:
 
 | Suite | What it checks | Run |
 |-------|----------------|-----|
-| [`verification/`](verification/README.md) | Native encode → decode, then the SDK's GPU output compared per vertex with the reference (intra, inter, or the bundled sphere) | `node run-verification.mjs [--sphere] [--inter --count 4]` |
-| [`verification/parity/`](verification/parity/README.md) | `SubdivideMesh.js` displacement indexing and reconstruction on two bundled datasets (sphere, football) | open `verification/parity/test.html?data=sphere` |
+| [`verification/`](verification/README.md) | Windows only. Native encode → decode, then the SDK's GPU output compared per vertex with the reference (intra, inter, or the bundled sphere) | `node run-verification.mjs [--sphere] [--inter --count 4]` |
+| [`verification/parity/`](verification/parity/README.md) | `SubdivideMesh.js` displacement indexing and reconstruction on the bundled sphere dataset, or a locally generated Aliyah dataset | open `verification/parity/test.html?data=sphere` |
 | [`verify/`](verify/README.md) | The SDK's shader output on desktop and mobile GPUs against the reference decoder | open `verify/test.html?dump` |
 
 The native reference tools are not part of this repository; build them from the same TMM v17.0
@@ -210,7 +261,7 @@ the Contributor License Agreement required before code can be merged, are descri
 
 Distributed under the 5G-MAG Public License v1.0. See [LICENSE](LICENSE).
 
-Copyright 2026 Nokia. The project copyright notice and all third-party notices are in [NOTICE](NOTICE).
+Copyright 2026 Nokia. The project copyright notice and all third-party notices are in [ATTRIBUTION_NOTICE](ATTRIBUTION_NOTICE).
 `tm-reference/wasm_decoder.patch` is a derivative diff against the MPEG V-DMC reference
 software, which ISO/IEC distributes under the BSD 3-Clause licence and which is obtained
 separately from the MPEG git server; the prebuilt `sdk/wasm/decode.wasm` and its glue are

@@ -1,14 +1,16 @@
 /**
  * V-DMC Web Decoder SDK
  * Copyright 2026 Nokia. Licensed under the 5G-MAG Public License (v1.0);
- * see LICENSE and NOTICE in the distribution, or
+ * see LICENSE and ATTRIBUTION_NOTICE in the distribution, or
  * https://www.5g-mag.com/reference-tools. Distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  *
- * Third-party components (full notices in NOTICE):
+ * Third-party components (full notices in ATTRIBUTION_NOTICE):
  *  - MPEG V-DMC reference decoder, compiled to WebAssembly.
  *    Copyright (c) 2022, ISO/IEC. BSD 3-Clause. No patent rights are granted.
  *    Loaded from the sibling wasm/ directory.
+ *    Also compiled in: nanoflann (BSD-2-Clause), program-options-lite and libmd5 (BSD-3-Clause),
+ *    the Emscripten runtime and musl libc (MIT), LLVM libc++ (Apache-2.0 with LLVM Exceptions).
  */
 
 // src/VDMCMeshStream.js
@@ -54,7 +56,7 @@ var VDMCDecoder = class {
           this.onVideoStream?.(msg.streamType, msg.bitstream, msg.frameCount, msg.firstFrameId);
           break;
         case "complete":
-          this.onComplete?.(msg.totalFrames);
+          this.onComplete?.(msg.totalFrames, msg.error);
           break;
         case "workerError":
           console.error("VDMCDecoder worker:", msg.message, msg.filename ? `@ ${msg.filename}:${msg.lineno}` : "");
@@ -1498,10 +1500,9 @@ var VDMCMeshStream = class {
    * @param {number} [opts.dispScale=0.01]  Displacement multiplier applied to emitted meshes.
    * @param {boolean} [opts.wireframe=false]
    * @param {THREE.WebGLRenderer} opts.renderer  Required for video (texture+displacement) playback:
-   *        decoded frames upload straight into a bounded GPU texture ring in the renderer's context
+   *        decoded frames upload straight into a GPU texture ring (one slot per frame) in the renderer's context
    *        (no per-frame CPU readback), and displacement calibration reads back in the same context.
    *        Without it, only the flat base-mesh path is available.
-   * @param {number} [opts.ringSize=8]  Max GPU-resident frames per stream.
    * @param {(msg:string)=>void} [opts.onLog]
    */
   constructor(opts = {}) {
@@ -1509,7 +1510,6 @@ var VDMCMeshStream = class {
     this.DISP_SCALE = opts.dispScale ?? 0.01;
     this.WIREFRAME = opts.wireframe ?? false;
     this.renderer = opts.renderer || null;
-    this.RING_SIZE = opts.ringSize ?? 8;
     this.enablePreviews = opts.enablePreviews ?? true;
     this.onLog = opts.onLog || (() => {
     });
@@ -1517,6 +1517,8 @@ var VDMCMeshStream = class {
     this.onMode = null;
     this.onFrame = null;
     this.onComplete = null;
+    this.onError = null;
+    this.onReset = null;
     this._geometryQueue = /* @__PURE__ */ new Map();
     this._textureQueue = /* @__PURE__ */ new Map();
     this._dispQueue = /* @__PURE__ */ new Map();
@@ -1688,6 +1690,7 @@ var VDMCMeshStream = class {
     this._completeFired = false;
     this._videoStreamsExpected = 0;
     this._videoStreamsDone = 0;
+    this.onReset?.();
   }
   // --- Materials ---
   _fallbackMaterial() {
@@ -1819,7 +1822,8 @@ var VDMCMeshStream = class {
       const queue = streamType === "texture" ? this._textureQueue : this._dispQueue;
       const decOpts = {
         renderer: this.renderer,
-        ringSize: this.RING_SIZE,
+        // Every emitted frame keeps its ring slot, so a smaller ring would overwrite earlier frames.
+        ringSize: frameCount,
         enablePreviews: () => this.enablePreviews
       };
       const dec = new WebVideoDecoder(decOpts);
@@ -1841,9 +1845,14 @@ var VDMCMeshStream = class {
       });
       WebVideoDecoder.warmupCalibration(this.renderer).then(runDecode, runDecode);
     };
-    decoder.onComplete = (frames) => {
+    decoder.onComplete = (frames, error) => {
       this._baseComplete = true;
       this.onLog(`Base-mesh decode complete: ${frames} frames`);
+      if (error || frames === 0) {
+        const err = new Error(error || "no frames could be decoded from this bitstream");
+        this.onLog(`Decode failed: ${err.message}`);
+        this.onError?.(err);
+      }
       this._maybeComplete();
     };
   }
@@ -1908,6 +1917,23 @@ var VDMCPlayer = class {
       this._updateCounter();
       this.onComplete?.(this._frames.length);
     };
+    const prevOnReset = this.stream.onReset;
+    this.stream.onReset = () => {
+      prevOnReset?.();
+      this.reset();
+    };
+  }
+  /** Forget all frames and remove the displayed mesh (the stream has already disposed its frames). */
+  reset() {
+    if (this._activeMesh) {
+      this.container.remove(this._activeMesh);
+      this._activeMesh = null;
+    }
+    this._frames = [];
+    this._currentIndex = -1;
+    this._isPlaying = false;
+    this._decodeComplete = false;
+    this._updateCounter();
   }
   // ------------------------------------------------------------------- Playback
   /** Show the frame at the given index, swapping it into the container. */
@@ -2006,7 +2032,6 @@ var VDMCMesh = class extends THREE4.Group {
    * @param {number} [opts.subdivLevel=3]            Fallback subdivision level if bitstream omits it.
    * @param {number} [opts.dispScale=1.0]            Displacement scale multiplier.
    * @param {boolean} [opts.wireframe=false]          Render wireframe.
-   * @param {number} [opts.ringSize=8]               Max GPU-resident frames per stream.
    * @param {(msg:string)=>void} [opts.onLog]        Log callback.
    */
   constructor(opts = {}) {
@@ -2017,7 +2042,6 @@ var VDMCMesh = class extends THREE4.Group {
       subdivLevel: opts.subdivLevel ?? 3,
       dispScale: opts.dispScale ?? 1,
       wireframe: opts.wireframe ?? false,
-      ringSize: opts.ringSize ?? 8,
       enablePreviews: opts.enablePreviews ?? true,
       onLog: opts.onLog
     });
@@ -2034,7 +2058,7 @@ var VDMCMesh = class extends THREE4.Group {
     }
   }
   // ------------------------------------------------------------------- Event Emitter
-  /** Subscribe to events ('ready', 'mode', 'firstframe', 'frame', 'ended', 'complete'). */
+  /** Subscribe to events ('ready', 'mode', 'firstframe', 'frame', 'ended', 'complete', 'error'). */
   on(event, callback) {
     if (!this._listeners.has(event)) this._listeners.set(event, /* @__PURE__ */ new Set());
     this._listeners.get(event).add(callback);
@@ -2059,6 +2083,7 @@ var VDMCMesh = class extends THREE4.Group {
   _wireEvents() {
     this.stream.onReady = () => this.emit("ready");
     this.stream.onMode = (mode) => this.emit("mode", mode);
+    this.stream.onError = (err) => this.emit("error", err);
     this.player.onFirstFrame = (frame) => this.emit("firstframe", frame);
     this.player.onShow = (index, frame) => this.emit("frame", index, frame);
     this.player.onComplete = (frameCount) => this.emit("complete", frameCount);

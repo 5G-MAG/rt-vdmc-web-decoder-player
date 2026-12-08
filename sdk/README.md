@@ -35,13 +35,19 @@ emitted mesh to its scene.
   import * as THREE from 'three';
   import { VDMCMesh } from '/sdk/src/VDMCMesh.js';
 
-  // High-level THREE.Group component — add directly to your scene
-  const vdmc = new VDMCMesh({
-    src: '/path/to/stream.vmesh',
-    renderer, // THREE.WebGLRenderer
-    autoPlay: true,
-    loop: true,
-  });
+  // The application owns the renderer, scene, camera and render loop
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+  const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 20000);
+  camera.position.set(1360, 1820, 8600);   // framed for the bundled Aliyah clip
+  camera.lookAt(1360, 1820, 2620);
+
+  // High-level THREE.Group component: add it directly to your scene
+  const vdmc = new VDMCMesh({ src: '/sample-app/aliyah.vmesh', renderer, autoPlay: true, loop: true });
+  vdmc.on('error', (e) => console.error(e));   // corrupt, truncated or empty input is reported here
   scene.add(vdmc);
 
   // Advance playback in your animation loop
@@ -50,6 +56,7 @@ emitted mesh to its scene.
     vdmc.update(time);
     renderer.render(scene, camera);
   }
+  requestAnimationFrame(animate);
 </script>
 ```
 
@@ -74,7 +81,7 @@ sdk/
 │   ├── VDMCPlayer.js       Optional playback helper (frame swap + play/pause/loop)
 │   ├── VDMCDecoder.js      Main-thread wrapper around the WASM base-mesh decoder worker
 │   ├── webVideoDecoder.js  WebCodecs HEVC decoder for texture/displacement video
-│   ├── GpuTexRing.js       Bounded ring of GPU textures the video frames decode straight into
+│   ├── GpuTexRing.js       GPU textures the video frames decode into, one per frame
 │   ├── GpuReadback.js      Portable GPU→CPU pixel readback in the app's renderer context
 │   ├── rampCalibClip.js    Runtime calibration of the 10-bit displacement luma range
 │   ├── SubdivideMesh.js    GPU subdivision + V-DMC displacement shader material
@@ -146,7 +153,6 @@ const vdmc = new VDMCMesh({
   subdivLevel = 3,
   dispScale = 1.0,
   wireframe = false,
-  ringSize = 8,
   enablePreviews = true,
   onLog,
 });
@@ -176,7 +182,6 @@ const stream = new VDMCMeshStream({
   subdivLevel = 3,   // fallback subdivision level if the stream omits it
   dispScale = 0.01,  // displacement multiplier (see below)
   wireframe = false,
-  ringSize = 8,      // max GPU-resident frames per stream
   enablePreviews = true, // decode texture/displacement frames to canvases for `VDMCFrame`
   onLog,             // (msg: string) => void
 });
@@ -311,7 +316,7 @@ decoder from the MPEG reference software.
 ## Licence
 
 Copyright 2026 Nokia, licensed under the 5G-MAG Public License (v1.0) — full text in
-[`../LICENSE`](../LICENSE), notices in [`../NOTICE`](../NOTICE).
+[`../LICENSE`](../LICENSE), notices in [`../ATTRIBUTION_NOTICE`](../ATTRIBUTION_NOTICE).
 `wasm/decode.wasm` and `wasm/vdmc_decode.js` are compiled from the BSD-3-Clause MPEG V-DMC
 reference software, and `dist/vdmc_decoder.standalone.js` additionally embeds Three.js (MIT);
 see [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md#4-licensing-aspects).
