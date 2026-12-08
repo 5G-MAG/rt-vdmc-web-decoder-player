@@ -93,7 +93,8 @@
     // load two independent copies into the page.
     import { VDMCMesh, THREE, OrbitControls } from '/sdk/dist/vdmc_decoder.standalone.js';
 
-    const FOOTBALL_URL = 'football_encoded.vmesh';
+    // Bundled Aliyah by default; ?src=<url> plays another stream, e.g. ?src=sphere.vmesh.
+    const STREAM_URL = new URLSearchParams(location.search).get('src') || 'aliyah.vmesh';
 
     // ---------------------------------------------------------------------------
     // 1. Logger & Error Reporter
@@ -273,7 +274,7 @@
         dotDecoder.classList.add('ready');
         if (!autoLoaded) {
           autoLoaded = true;
-          vdmc.loadUrl(FOOTBALL_URL).catch((err) => log('Error loading stream: ' + (err.message || err)));
+          vdmc.loadUrl(STREAM_URL).catch((err) => log('Error loading stream: ' + (err.message || err)));
         }
       });
 
@@ -311,7 +312,6 @@
 
       const vdmc = new VDMCMesh({
         renderer: viewport.renderer,
-        ringSize: 40,
         dispScale: 1.0,
         onLog: log,
         autoPlay: true,

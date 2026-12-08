@@ -42,11 +42,11 @@ emitted mesh to its scene.
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 20000);
-  camera.position.set(1900, 1600, 6500);   // framed for the bundled football clip
-  camera.lookAt(1950, 1600, 1400);
+  camera.position.set(1360, 1820, 8600);   // framed for the bundled Aliyah clip
+  camera.lookAt(1360, 1820, 2620);
 
   // High-level THREE.Group component: add it directly to your scene
-  const vdmc = new VDMCMesh({ src: '/sample-app/football_encoded.vmesh', renderer, autoPlay: true, loop: true });
+  const vdmc = new VDMCMesh({ src: '/sample-app/aliyah.vmesh', renderer, autoPlay: true, loop: true });
   vdmc.on('error', (e) => console.error(e));   // corrupt, truncated or empty input is reported here
   scene.add(vdmc);
 
@@ -153,7 +153,6 @@ const vdmc = new VDMCMesh({
   subdivLevel = 3,
   dispScale = 1.0,
   wireframe = false,
-  ringSize = 8,
   enablePreviews = true,
   onLog,
 });
@@ -183,7 +182,6 @@ const stream = new VDMCMeshStream({
   subdivLevel = 3,   // fallback subdivision level if the stream omits it
   dispScale = 0.01,  // displacement multiplier (see below)
   wireframe = false,
-  ringSize = 8,      // max GPU-resident frames per stream
   enablePreviews = true, // decode texture/displacement frames to canvases for `VDMCFrame`
   onLog,             // (msg: string) => void
 });

@@ -73,16 +73,16 @@ special cases:
 | `tex.png` | colour texture (optional, `hasTex`) |
 | `browser_disp.json` | the browser's WebCodecs-decoded displacement, for `?browserdisp` (optional) |
 
-Bundled datasets:
+Datasets:
 
 | Name | Origin | Status |
 |------|--------|--------|
-| `sphere` | our encode of the clean sphere asset (`run-verification.mjs --sphere --keep`) | dIdx PASS, reconstruction PASS (rel 0.0000%) |
-| `football` | our encode of the football sequence | dIdx PASS, reconstruction PASS (rel 0.0001%) |
+| `sphere` | bundled; our encode of the clean sphere asset (`run-verification.mjs --sphere --keep`) | dIdx PASS, reconstruction PASS (rel 0.0000%) |
+| `aliyah` | generated locally from the Aliyah sequence (`run-verification.mjs --keep`, then `prep.mjs --data aliyah`); not redistributed | dIdx PASS, reconstruction PASS |
 
-| `sphere` | `football` |
-|----------|------------|
-| ![Parity test on the sphere dataset: dIdx VERIFY PASS, DEC COMPARE PASS](../../docs/images/parity-sphere.png) | ![Parity test on the football dataset: dIdx VERIFY PASS, DEC COMPARE PASS](../../docs/images/parity-football.png) |
+| `sphere` | `aliyah` |
+|----------|----------|
+| ![Parity test on the sphere dataset: dIdx VERIFY PASS, DEC COMPARE PASS](../../docs/images/parity-sphere.png) | ![Parity test on the Aliyah dataset: dIdx VERIFY PASS, DEC COMPARE PASS](../../docs/images/parity-aliyah.png) |
 
 Both carry a decoder `edgeTable` in `params.json`. A dataset without one makes the test fall
 back to its own edge numbering, which `dIdx VERIFY` cannot validate — it would compare the GPU

@@ -16,8 +16,8 @@
  * only this decode step runs on the PC.
  *
  * Two modes:
- *   node verify/prep.mjs                 encode a fresh SINGLE-frame football stream (fast default)
- *   node verify/prep.mjs <path.vmesh>    decode a provided .vmesh (uses its frame 0)
+ *   node verify/prep.mjs                 encode a fresh single-frame stream of the bundled sphere
+ *   node verify/prep.mjs <path.vmesh>    decode a provided .vmesh (uses its frame 0), e.g. Aliyah
  *
  * The single-frame default exists because a multi-frame stream forces the SDK to decode the whole
  * texture+displacement video before frame 0's mesh is ready; one frame keeps the check quick.
@@ -69,11 +69,16 @@ if (srcArg) {
   const r = spawnSync(DECODE_EXE, decArgv, { cwd: DATA_DIR, stdio: 'inherit' });
   if (r.status !== 0) throw new Error(`decode.exe exited with ${r.status}`);
 } else {
-  // ---- default: encode + decode a fresh SINGLE-frame football stream ---------------------------
+  // ---- default: encode + decode a fresh single-frame stream of the bundled sphere ---------------
   const encDir = path.join(DATA_DIR, '_enc');
   fs.rmSync(encDir, { recursive: true, force: true });
-  log('no .vmesh given — encoding a single-frame football stream (frame 445)…');
-  const res = encodeDecode({ frame: 445, count: 1, inter: false, outDir: encDir });
+  const sph = path.join(REPO_ROOT, 'verification', 'assets', 'sphere');
+  process.env.VDMC_SRC_OBJ = path.join(sph, 'sphere_1051_dec.obj');
+  process.env.VDMC_SRC_PNG = path.join(sph, 'sphere.png');
+  process.env.VDMC_MINPOS = process.env.VDMC_MINPOS || '0,0,0';
+  process.env.VDMC_MAXPOS = process.env.VDMC_MAXPOS || '1024,1024,1024';
+  log('no .vmesh given — encoding a single-frame stream of the bundled sphere…');
+  const res = encodeDecode({ frame: 0, count: 1, inter: false, outDir: encDir });
   fs.copyFileSync(res.vmesh, vmeshDst);
   fs.copyFileSync(path.join(encDir, 'decoded_0000.obj'), frame0);
   for (const ext of ['mtl', 'png'])
