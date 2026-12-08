@@ -20,7 +20,7 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// ../../vdmc-web-decoder/sdk/node_modules/three/build/three.module.js
+// node_modules/three/build/three.module.js
 var three_module_exports = {};
 __export(three_module_exports, {
   ACESFilmicToneMapping: () => ACESFilmicToneMapping,
@@ -31494,7 +31494,7 @@ var WebVideoDecoder = class _WebVideoDecoder {
   }
 };
 
-// ../../vdmc-web-decoder/sdk/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+// node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
 function mergeVertices(geometry, tolerance = 1e-4) {
   tolerance = Math.max(tolerance, Number.EPSILON);
   const hashToIndex = {};
@@ -32232,7 +32232,7 @@ var VDMCMeshStream = class {
    * @param {number} [opts.dispScale=0.01]  Displacement multiplier applied to emitted meshes.
    * @param {boolean} [opts.wireframe=false]
    * @param {THREE.WebGLRenderer} opts.renderer  Required for video (texture+displacement) playback:
-   *        decoded frames upload straight into a bounded GPU texture ring in the renderer's context
+   *        decoded frames upload straight into a GPU texture ring (one slot per frame) in the renderer's context
    *        (no per-frame CPU readback), and displacement calibration reads back in the same context.
    *        Without it, only the flat base-mesh path is available.
    * @param {(msg:string)=>void} [opts.onLog]
@@ -32952,7 +32952,7 @@ var VDMCMesh = class extends Group {
   }
 };
 
-// ../../vdmc-web-decoder/sdk/node_modules/three/examples/jsm/controls/OrbitControls.js
+// node_modules/three/examples/jsm/controls/OrbitControls.js
 var _changeEvent = { type: "change" };
 var _startEvent = { type: "start" };
 var _endEvent = { type: "end" };
